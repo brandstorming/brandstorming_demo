@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Brandstorming - Digital Board</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,300;0,400;0,600;0,800;1,300;1,400;1,600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
+        
+        /* Ottimizzazioni App-Like per Mobile */
+        * {
+            -webkit-tap-highlight-color: transparent; /* Rimuove flash blu al tocco */
+            -webkit-touch-callout: none; /* Disabilita menu contestuale su pressa lunga */
+            user-select: none; /* Impedisce selezione testo */
+        }
+
+        body { 
+            background-color: #1a1a1a; 
+            color: #333; 
+            font-family: 'Kanit', sans-serif;
+            overflow-x: hidden;
+            overscroll-behavior-y: none; /* Previene il pull-to-refresh su mobile */
+            position: relative;
+            min-height: 100vh;
+            min-height: 100dvh; /* Viewport dinamico per Safari Mobile */
+        }
+
+        .logo-font { font-family: 'Bangers', cursive; letter-spacing: 2px; }
+
+        /* TEXTURE DI SFONDO RIPETUTA */
+        .bg-texture {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: url('logo.png');
+            background-repeat: repeat;
+            background-size: 100px; 
+            opacity: 0.08; 
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .game-card { 
+            background-color: #f7f5ef; 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            z-index: 10;
+            position: relative;
+        }
+
+        /* Colori Categorie */
+        .card-persone { background-color: #EC4899; color: white; }  
+        .card-brand { background-color: #3B82F6; color: white; }    
+        .card-titoli { background-color: #10B981; color: white; }   
+        .card-factotum { background-color: #F97316; color: white; } 
+        .card-jolly { background-color: #ffffff; color: #1a1a1a; }  
+        .card-assurdo { background-color: #1a1a1a; color: #FFD700; border: 6px solid #FFD700; }
+
+        .btn-brandstorm { 
+            background-color: #1a1a1a; 
+            color: white; 
+            transition: transform 0.1s, background-color 0.2s;
+            touch-action: manipulation; /* Rimuove delay di 300ms al tocco */
+        }
+        .btn-brandstorm:active { transform: scale(0.95); }
+        
+        button { touch-action: manipulation; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease forwards; }
+
+        @keyframes pulseLogo { 
+            0% { transform: scale(0.8); opacity: 0; } 
+            20% { transform: scale(1.1); opacity: 1; }
+            50% { transform: scale(1); opacity: 1; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; } 
+        }
+        .animate-intro-logo { animation: pulseLogo 2s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+
+        /* VERO DADO 3D CON PREFISSI WEBKIT PER IOS */
+        .dice-scene {
+            width: 140px; height: 140px; 
+            -webkit-perspective: 1000px;
+            perspective: 1000px;
+            position: fixed;
+            top: 50%; left: 50%;
+            margin-top: -70px; margin-left: -70px;
+            z-index: 100;
+            display: none;
+        }
+        .cube {
+            width: 100%; height: 100%;
+            position: relative;
+            -webkit-transform-style: preserve-3d;
+            transform-style: preserve-3d;
+        }
+        .cube.rolling {
+            -webkit-animation: dropAndRoll 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            animation: dropAndRoll 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .cube-face {
+            position: absolute;
+            width: 140px; height: 140px;
+            border: 4px solid #fff;
+            border-radius: 20px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.4);
+            overflow: hidden;
+            -webkit-backface-visibility: hidden; /* Fix sfarfallio iOS */
+        }
+        
+        .cube-face img { width: 80%; height: 80%; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); transition: all 0.1s;}
+
+        .face-front  { transform: rotateY(  0deg) translateZ(70px); background-color: #EC4899; }
+        .face-back   { transform: rotateY(180deg) translateZ(70px); background-color: #3B82F6; }
+        .face-right  { transform: rotateY( 90deg) translateZ(70px); background-color: #10B981; }
+        .face-left   { transform: rotateY(-90deg) translateZ(70px); background-color: #F97316; }
+        .face-top    { transform: rotateX( 90deg) translateZ(70px); background-color: #ffffff; }
+        .face-bottom { transform: rotateX(-90deg) translateZ(70px); background-color: #1a1a1a; border-color: #FFD700; }
+
+        @-webkit-keyframes dropAndRoll {
+            0% { -webkit-transform: translate3d(0, -80vh, -200px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.5); opacity: 1; }
+            30% { -webkit-transform: translate3d(0, 30px, 0) rotateX(720deg) rotateY(360deg) rotateZ(180deg) scale(1.2); opacity: 1; } 
+            50% { -webkit-transform: translate3d(0, -80px, 0) rotateX(1080deg) rotateY(720deg) rotateZ(360deg) scale(1); opacity: 1; } 
+            75% { -webkit-transform: translate3d(0, 15px, 0) rotateX(1440deg) rotateY(900deg) rotateZ(540deg) scale(1); opacity: 1; }
+            90% { -webkit-transform: translate3d(0, 0, 0) rotateX(1620deg) rotateY(1080deg) rotateZ(720deg) scale(1); opacity: 1;}
+            100% { -webkit-transform: translate3d(0, 0, 0) rotateX(1620deg) rotateY(1080deg) rotateZ(720deg) scale(0); opacity: 0;}
+        }
+
+        @keyframes dropAndRoll {
+            0% { transform: translate3d(0, -80vh, -200px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.5); opacity: 1; }
+            30% { transform: translate3d(0, 30px, 0) rotateX(720deg) rotateY(360deg) rotateZ(180deg) scale(1.2); opacity: 1; } 
+            50% { transform: translate3d(0, -80px, 0) rotateX(1080deg) rotateY(720deg) rotateZ(360deg) scale(1); opacity: 1; } 
+            75% { transform: translate3d(0, 15px, 0) rotateX(1440deg) rotateY(900deg) rotateZ(540deg) scale(1); opacity: 1; }
+            90% { transform: translate3d(0, 0, 0) rotateX(1620deg) rotateY(1080deg) rotateZ(720deg) scale(1); opacity: 1;}
+            100% { transform: translate3d(0, 0, 0) rotateX(1620deg) rotateY(1080deg) rotateZ(720deg) scale(0); opacity: 0;}
+        }
+
+        #timer-display.ending { color: #ff0055; animation: pulseAlarm 1s infinite; }
+        @keyframes pulseAlarm { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); opacity: 0.8;} }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start md:justify-center p-3 pt-6 md:p-4">
+
+    <div id="bg-container" class="fixed inset-0 z-0 pointer-events-none overflow-hidden"></div>
+
+    <header class="text-center mb-4 w-full flex flex-col items-center relative z-10">
+        <img src="logo.png" alt="Brandstorming Logo" class="w-[75%] max-w-[300px] md:max-w-[350px] mb-1 transform -rotate-1 drop-shadow-2xl">
+        <p class="text-gray-400 text-[9px] md:text-sm uppercase tracking-[0.3em] font-light mt-1">Agenzia Creativa Fuori Controllo</p>
+    </header>
+
+    <div id="dice-scene" class="dice-scene">
+        <div id="dice-cube" class="cube">
+            <div class="cube-face face-front"><img id="face-img-1" src="persone.png"></div>
+            <div class="cube-face face-back"><img id="face-img-2" src="brand.png"></div>
+            <div class="cube-face face-right"><img id="face-img-3" src="titolo.png"></div>
+            <div class="cube-face face-left"><img id="face-img-4" src="factotum.png"></div>
+            <div class="cube-face face-top"><img id="face-img-5" src="brandstorm.png"></div>
+            <div class="cube-face face-bottom"><img id="face-img-6" src="brief_assurdo.png"></div>
+        </div>
+    </div>
+
+    <div id="png-intro-scene" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/80 backdrop-blur-sm">
+        <img id="intro-png" src="" class="w-64 md:w-96 drop-shadow-[0_0_30px_rgba(255,255,255,0.3)]">
+    </div>
+
+    <main id="main-card" class="w-full max-w-2xl game-card p-5 md:p-10 rounded-[2.5rem] md:rounded-[3rem] text-center flex flex-col justify-between min-h-[400px] transition-opacity duration-300">
+        
+        <div id="display-area" class="flex-grow flex flex-col justify-center items-center mb-4">
+            <div id="dice-result" class="text-xs md:text-lg font-semibold uppercase tracking-widest opacity-70 mb-3">Pronti al brainstorming?</div>
+            <div id="main-content" class="text-3xl md:text-5xl font-extrabold leading-tight mb-2 uppercase">Premi il tasto nero.</div>
+            <div id="sub-info" class="mt-2 w-full max-w-lg mx-auto"></div>
+        </div>
+
+        <div class="space-y-3 mt-auto">
+            <button id="roll-button" onclick="avviaLancioDado()" class="w-full py-4 md:py-6 rounded-2xl md:rounded-[1.5rem] text-2xl md:text-3xl font-black uppercase btn-brandstorm shadow-2xl tracking-widest">
+                🎲 LANCIA IL DADO
+            </button>
+            
+            <div id="timer-container" class="flex gap-2 hidden animate-fade-in flex-col md:flex-row">
+                <button id="timer-btn" onclick="startTimer()" class="flex-1 py-4 md:py-6 bg-black/15 hover:bg-black/25 rounded-xl md:rounded-2xl font-black transition text-xl md:text-2xl uppercase tracking-wide border-2 border-black/10">
+                    ⏳ Avvia Timer (60s)
+                </button>
+                <button onclick="resetApp()" class="px-4 py-3 md:py-0 bg-red-600 text-white rounded-xl md:rounded-2xl font-bold hover:bg-red-700 transition uppercase shadow-lg text-lg md:text-xl">NUOVO CLIENTE</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="timer-display" class="mt-2 md:mt-4 text-6xl md:text-8xl font-black text-white opacity-10 tracking-widest logo-font transition-all relative z-10">60</div>
+
+    <audio id="ringAvvioSound" src="ring_avvio.wav" preload="auto"></audio>
+    <audio id="alarmClockSound" src="alarm_clock.wav" preload="auto"></audio>
+    <audio id="alarmFineSound" src="alarm_fine.wav" preload="auto"></audio>
+
+    <script>
+        // BACKGROUND CREATIVO
+        window.onload = function() {
+            const bgContainer = document.getElementById('bg-container');
+            const numLoghi = 20; 
+            for(let i=0; i<numLoghi; i++) {
+                const img = document.createElement('img');
+                img.src = 'logo.png';
+                const size = Math.floor(Math.random() * 120) + 40; 
+                const top = Math.floor(Math.random() * 100);
+                const left = Math.floor(Math.random() * 100);
+                const rotation = Math.floor(Math.random() * 360);
+                
+                img.style.position = 'absolute';
+                img.style.width = `${size}px`;
+                img.style.top = `${top}%`;
+                img.style.left = `${left}%`;
+                img.style.transform = `rotate(${rotation}deg)`;
+                img.style.opacity = (Math.random() * 0.04) + 0.02;
+
+                bgContainer.appendChild(img);
+            }
+        };
+
+        const mappeCreative = {
+            "PERSONE": ["Attori/attrici", "Cantanti", "Sportivi", "Personaggi di finzione", "Personaggi storici", "Personaggi mitologici", "Scrittori/poeti"],
+            "BRAND": ["Sport", "Bevande", "Auto", "Tecnologia", "Moda", "Cibo", "Farmaci/cosmetici", "Catene e super"],
+            "TITOLI": ["Film", "Serie TV", "Cartone animato", "Videogiochi", "Canzoni", "Libri/opere", "Programmi TV", "Riviste", "Giochi da tavola"],
+            "FACTOTUM": ["Animali", "Luoghi", "Sport/hobby", "Professioni", "Modi di dire", "App e social", "Piatti e cucine", "Nomi propri"]
+        };
+
+        const targetList = [
+            "obesità", "anoressia", "alopecia", "acne", "cellulite", "emorroidi", "alito pesante", "forfora", "piedi puzzolenti", 
+            "incontinenza", "impotenza", "meteorismo", "stitichezza", "insonnia", "narcolessia", "balbuzie", "nanismo", "calvizie", 
+            "ansia sociale", "depressione", "bipolarità", "schizofrenia", "ninfomani", "LGBTQ", "BDSM", "poligamia", "eiaculazione precoce",
+            "cornuti", "alcolismo", "cocaina", "gioco d'azzardo", "terroni", "polentoni", "maranza", "fascisti", "boomer", "Gen Z", "millennial",
+            "no-vax", "complottisti", "vegani integralisti", "satanisti", "astrologia", "Elon Musk", "Chiara Ferragni", "Fedez", "gelosia",
+            "invidia", "paranoia", "matrimonio", "divorzio", "licenziamento", "tirchieria", "pigrizia cronica", "stalking", "bullismo", "mafia", "evasione fiscale"
+        ];
+
+        const briefAssurdi = [
+            "Un brand di intimo per chi ha perso ogni dignità",
+            "Una catena di fast food per chi ha paura del colesterolo",
+            "Un'auto elettrica per chi odia l'ambiente",
+            "Una palestra per chi vuole davvero ingrassare",
+            "Un hotel solo per persone che russano forte",
+            "Una serie TV dove non succede niente per 8 stagioni",
+            "Un videogioco dove devi solo aspettare",
+            "Una canzone d'amore dedicata al frigorifero",
+            "Un medico ipocondriaco patologico",
+            "Un motivatore personale depresso cronico",
+            "Uno sport estremo per persone estremamente pigre",
+            "Un modo di dire appena inventato per sembrare saggio"
+        ];
+
+        const facceDado = ["PERSONE", "BRAND", "TITOLI", "FACTOTUM", "BRANDSTORM", "BRIEF ASSURDO"];
+        
+        const iconeCategoria = {
+            "PERSONE": "persone.png", "BRAND": "brand.png", "TITOLI": "titolo.png",
+            "FACTOTUM": "factotum.png", "BRANDSTORM": "brandstorm.png", "BRIEF ASSURDO": "brief_assurdo.png"
+        };
+        
+        let timerInterval, shuffleInterval;
+        let seconds = 60;
+        let audioUnlocked = false;
+
+        // IOS AUDIO FIX: Sblocca tutti gli audio in background al primo tocco sullo schermo
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            document.getElementById('ringAvvioSound').play().then(() => document.getElementById('ringAvvioSound').pause()).catch(e=>{});
+            document.getElementById('alarmClockSound').play().then(() => document.getElementById('alarmClockSound').pause()).catch(e=>{});
+            document.getElementById('alarmFineSound').play().then(() => document.getElementById('alarmFineSound').pause()).catch(e=>{});
+            audioUnlocked = true;
+        }
+
+        function stopSuoni() {
+            const avvio = document.getElementById('ringAvvioSound');
+            const clock = document.getElementById('alarmClockSound');
+            const fine = document.getElementById('alarmFineSound');
+            avvio.pause(); avvio.currentTime = 0;
+            clock.pause(); clock.currentTime = 0;
+            fine.pause(); fine.currentTime = 0;
+        }
+
+        function avviaLancioDado() {
+            unlockAudio(); // Permesso iOS
+            clearInterval(timerInterval);
+            resetTimerUI();
+            
+            const mainCard = document.getElementById('main-card');
+            const diceScene = document.getElementById('dice-scene');
+            const diceCube = document.getElementById('dice-cube');
+            const timerContainer = document.getElementById('timer-container');
+
+            mainCard.classList.add('hidden'); 
+            timerContainer.classList.add('hidden');
+            diceScene.style.display = 'block';
+
+            diceCube.classList.remove('rolling');
+            void diceCube.offsetWidth; 
+            diceCube.classList.add('rolling');
+
+            const faces = [
+                document.getElementById('face-img-1'), document.getElementById('face-img-2'), 
+                document.getElementById('face-img-3'), document.getElementById('face-img-4'), 
+                document.getElementById('face-img-5'), document.getElementById('face-img-6')
+            ];
+            
+            shuffleInterval = setInterval(() => {
+                faces.forEach(img => {
+                    const randomFace = facceDado[Math.floor(Math.random() * facceDado.length)];
+                    img.src = iconeCategoria[randomFace];
+                });
+            }, 100); 
+
+            setTimeout(() => {
+                clearInterval(shuffleInterval);
+                diceScene.style.display = 'none';
+                mostraAnimazionePNG();
+            }, 1400); 
+        }
+
+        let facciaPescata = ""; 
+
+        function mostraAnimazionePNG() {
+            facciaPescata = facceDado[Math.floor(Math.random() * facceDado.length)];
+            
+            const introScene = document.getElementById('png-intro-scene');
+            const introPng = document.getElementById('intro-png');
+            
+            introPng.src = iconeCategoria[facciaPescata];
+            introScene.classList.remove('hidden');
+            
+            introPng.classList.remove('animate-intro-logo');
+            void introPng.offsetWidth;
+            introPng.classList.add('animate-intro-logo');
+
+            setTimeout(() => {
+                introScene.classList.add('hidden');
+                mostraCartaFinale(facciaPescata);
+            }, 2000);
+        }
+
+        function mostraCartaFinale(faccia) {
+            const mainCard = document.getElementById('main-card');
+            const diceDisplay = document.getElementById('dice-result');
+            const mainContent = document.getElementById('main-content');
+            const subInfo = document.getElementById('sub-info');
+            const timerContainer = document.getElementById('timer-container');
+            const rollButton = document.getElementById('roll-button');
+
+            mainCard.className = "w-full max-w-2xl game-card p-5 md:p-10 rounded-[2.5rem] md:rounded-[3rem] text-center flex flex-col justify-between min-h-[400px] animate-fade-in";
+            mainCard.classList.remove('hidden'); 
+            rollButton.classList.add('hidden'); 
+            diceDisplay.innerText = "CATEGORIA: " + faccia;
+            
+            if (["PERSONE", "BRAND", "TITOLI", "FACTOTUM"].includes(faccia)) {
+                if(faccia === "PERSONE") mainCard.classList.add("card-persone");
+                if(faccia === "BRAND") mainCard.classList.add("card-brand");
+                if(faccia === "TITOLI") mainCard.classList.add("card-titoli");
+                if(faccia === "FACTOTUM") mainCard.classList.add("card-factotum");
+
+                const target = targetList[Math.floor(Math.random() * targetList.length)];
+                mainContent.innerText = "TARGET: " + target.toUpperCase();
+                
+                let buttonsHTML = `<div class="opacity-90 block text-[10px] md:text-sm mb-2 md:mb-3 uppercase tracking-widest font-bold mt-1 md:mt-2">Scegli una mappa a voce:</div>`;
+                buttonsHTML += `<div class="flex flex-wrap justify-center gap-1 md:gap-2 animate-fade-in">`;
+                
+                mappeCreative[faccia].forEach(cat => {
+                    buttonsHTML += `<button onclick="selezionaSottocategoria('${cat.replace(/'/g, "\\'")}', '${target.replace(/'/g, "\\'")}')" 
+                                    class="px-2 py-1.5 md:px-3 md:py-2 bg-black/20 hover:bg-black/40 active:bg-black/50 rounded-lg md:rounded-xl text-xs md:text-base font-bold text-white shadow-sm border border-white/20 transition-all">${cat}</button>`;
+                });
+                buttonsHTML += `</div>`;
+                subInfo.innerHTML = buttonsHTML;
+            } 
+            else if (faccia === "BRANDSTORM") {
+                mainCard.classList.add("card-jolly");
+                mainContent.innerText = "FAI TU! 🚀";
+                subInfo.innerHTML = `<div class="text-lg md:text-2xl font-black px-4 opacity-80 mt-2 md:mt-4 uppercase">Brief libero.<br>Inventa tutto tu.</div>`;
+            } 
+            else if (faccia === "BRIEF ASSURDO") {
+                mainCard.classList.add("card-assurdo");
+                const brief = briefAssurdi[Math.floor(Math.random() * briefAssurdi.length)];
+                mainContent.className = "text-2xl md:text-4xl font-extrabold leading-tight mb-2 uppercase"; // Più piccolo per stare nei bordi
+                mainContent.innerText = brief.toUpperCase();
+                subInfo.innerHTML = `<div class="text-sm md:text-lg font-bold tracking-widest px-4 mt-2 md:mt-4 text-yellow-500 uppercase italic">Il cliente non sente ragioni.</div>`;
+            }
+
+            timerContainer.classList.remove('hidden'); 
+        }
+
+        function selezionaSottocategoria(sottocategoria, target) {
+            const subInfo = document.getElementById('sub-info');
+            const incipit = ["Voglio un'idea per", "Il cliente chiede un brief per", "Lavoriamo sulla categoria", "Dovete inventare qualcosa per"];
+            const inc = incipit[Math.floor(Math.random() * incipit.length)];
+
+            subInfo.innerHTML = `
+                <div class="mt-3 md:mt-4 p-4 md:p-6 bg-black/30 rounded-2xl md:rounded-3xl animate-fade-in border border-white/20 shadow-[inset_0_4px_10px_rgba(0,0,0,0.3)]">
+                    <span class="block text-[10px] md:text-sm uppercase tracking-[0.2em] opacity-80 mb-2 md:mb-3 font-bold text-white">Il brief finale:</span>
+                    <div class="text-xl md:text-3xl font-black text-white font-sans tracking-wide leading-snug drop-shadow-md italic">
+                        "${inc} <span class="text-yellow-300 not-italic uppercase">${sottocategoria}</span> a tema <span class="text-yellow-300 not-italic uppercase">${target}</span>."
+                    </div>
+                </div>
+            `;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval); stopSuoni();
+            seconds = 60;
+            const display = document.getElementById('timer-display');
+            const btn = document.getElementById('timer-btn');
+            const avvio = document.getElementById('ringAvvioSound');
+            const clock = document.getElementById('alarmClockSound');
+            const fine = document.getElementById('alarmFineSound');
+            
+            display.style.opacity = "1"; btn.disabled = true; btn.innerText = "⏳ In corso...";
+            
+            avvio.play().catch(e=>{console.log(e)});
+
+            timerInterval = setInterval(() => {
+                seconds--; display.innerText = seconds;
+
+                if (seconds === 10) { display.classList.add('ending'); clock.play().catch(e=>{}); } 
+
+                if (seconds <= 0) {
+                    clearInterval(timerInterval); clock.pause(); clock.currentTime = 0;
+                    fine.play().catch(e=>{}); btn.disabled = false; btn.innerText = "⏳ Restart Timer";
+                    display.innerText = "STOP!"; document.body.style.backgroundColor = "#4a0000"; 
+                    setTimeout(() => { document.body.style.backgroundColor = "#1a1a1a"; }, 2000);
+                }
+            }, 1000);
+        }
+
+        function resetTimerUI() {
+            stopSuoni(); seconds = 60;
+            const display = document.getElementById('timer-display');
+            display.innerText = "60"; display.style.opacity = "0.1";
+            display.classList.remove('ending');
+            document.getElementById('timer-btn').disabled = false;
+            document.getElementById('timer-btn').innerText = "⏳ Avvia Timer (60s)";
+        }
+
+        function resetApp() { location.reload(); }
+    </script>
+</body>
+</html>
